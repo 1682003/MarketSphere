@@ -1,90 +1,150 @@
 ﻿{
-  "info": {
-    "name": "MarketSphere API",
-    "description": "Local API test collection",
-    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
-  },
-  "variable": [
-    { "key": "baseUrl", "value": "http://localhost:4002" },
-    { "key": "token", "value": "" },
-    { "key": "orderId", "value": "" }
-  ],
-  "item": [
-    {
-      "name": "Health",
-      "request": {
-        "method": "GET",
-        "url": "{{baseUrl}}/health"
-      }
-    },
-    {
-      "name": "Readiness",
-      "request": {
-        "method": "GET",
-        "url": "{{baseUrl}}/ready"
-      }
-    },
-    {
-      "name": "Register",
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "body": {
-          "mode": "raw",
-          "raw": "{\"email\":\"customer@example.com\",\"password\":\"ChangeThisPassword123!\",\"name\":\"Demo Customer\"}"
-        },
-        "url": "{{baseUrl}}/api/auth/register"
-      }
-    },
-    {
-      "name": "Login",
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "body": {
-          "mode": "raw",
-          "raw": "{\"email\":\"customer@example.com\",\"password\":\"ChangeThisPassword123!\"}"
-        },
-        "url": "{{baseUrl}}/api/auth/login"
-      }
-    },
-    {
-      "name": "List Products",
-      "request": {
-        "method": "GET",
-        "url": "{{baseUrl}}/api/products"
-      }
-    },
-    {
-      "name": "My Orders",
-      "request": {
-        "method": "GET",
-        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
-        "url": "{{baseUrl}}/api/orders/mine"
-      }
-    },
-    {
-      "name": "Checkout",
-      "request": {
-        "method": "POST",
-        "header": [
-          { "key": "Authorization", "value": "Bearer {{token}}" },
-          { "key": "Content-Type", "value": "application/json" }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\"idempotencyKey\":\"postman-demo-001\",\"items\":[{\"variantId\":\"REPLACE_WITH_VARIANT_UUID\",\"quantity\":1}]}"
-        },
-        "url": "{{baseUrl}}/api/orders/checkout"
-      }
-    },
-    {
-      "name": "Create Payment Intent",
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
-        "url": "{{baseUrl}}/api/payments/orders/{{orderId}}/intent"
-      }
-    }
-  ]
+    "info":  {
+                 "name":  "MarketSphere API",
+                 "description":  "Local API test collection",
+                 "schema":  "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+             },
+    "variable":  [
+                     {
+                         "key":  "baseUrl",
+                         "value":  "http://localhost:4002"
+                     },
+                     {
+                         "key":  "token",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "orderId",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "adminToken",
+                         "value":  ""
+                     }
+                 ],
+    "item":  [
+                 {
+                     "name":  "Health",
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/health"
+                                 }
+                 },
+                 {
+                     "name":  "Readiness",
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/ready"
+                                 }
+                 },
+                 {
+                     "name":  "Register",
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\"email\":\"customer@example.com\",\"password\":\"ChangeThisPassword123!\",\"name\":\"Demo Customer\"}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/auth/register"
+                                 }
+                 },
+                 {
+                     "name":  "Login",
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\"email\":\"customer@example.com\",\"password\":\"ChangeThisPassword123!\"}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/auth/login"
+                                 }
+                 },
+                 {
+                     "name":  "List Products",
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/api/products"
+                                 }
+                 },
+                 {
+                     "name":  "My Orders",
+                     "request":  {
+                                     "method":  "GET",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{token}}"
+                                                    }
+                                                ],
+                                     "url":  "{{baseUrl}}/api/orders/mine"
+                                 }
+                 },
+                 {
+                     "name":  "Checkout",
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{token}}"
+                                                    },
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\"idempotencyKey\":\"postman-demo-001\",\"items\":[{\"variantId\":\"REPLACE_WITH_VARIANT_UUID\",\"quantity\":1}]}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/orders/checkout"
+                                 }
+                 },
+                 {
+                     "name":  "Create Payment Intent",
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{token}}"
+                                                    }
+                                                ],
+                                     "url":  "{{baseUrl}}/api/payments/orders/{{orderId}}/intent"
+                                 }
+                 },
+                 {
+                     "name":  "Sandbox Refund",
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{adminToken}}"
+                                                    },
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\"idempotencyKey\":\"postman-refund-0001\",\"reason\":\"Sandbox refund test\"}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/refunds/orders/{{orderId}}/refund"
+                                 }
+                 }
+             ]
 }

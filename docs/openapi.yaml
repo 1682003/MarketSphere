@@ -183,3 +183,48 @@ paths:
           description: Webhook processed
         '401':
           description: Invalid webhook secret
+
+  /api/refunds/orders/{orderId}/refund:
+    post:
+      summary: Issue a full sandbox refund for an order
+      description: Restricted to ADMIN and SUPPORT users. This records a sandbox refund and does not contact a real payment provider.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - idempotencyKey
+              properties:
+                idempotencyKey:
+                  type: string
+                  minLength: 8
+                  maxLength: 100
+                reason:
+                  type: string
+                  maxLength: 500
+      responses:
+        '201':
+          description: Sandbox refund recorded
+        '200':
+          description: Duplicate idempotent refund request
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+        '403':
+          description: ADMIN or SUPPORT role required
+        '404':
+          description: Order or payment not found
+        '409':
+          description: Refund conflict

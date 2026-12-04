@@ -1,4 +1,4 @@
-﻿import path from "path";
+import path from "path";
 import dotenv from "dotenv";
 
 dotenv.config({ path: path.resolve(process.cwd(), "../../.env") });
@@ -15,6 +15,7 @@ import cartRoutes from "./routes/cart";
 import productRoutes from "./routes/products";
 import orderRoutes from "./routes/orders";
 import paymentRoutes from "./routes/payments";
+import refundRoutes from "./routes/refunds";
 import { expireReservations } from "./workers/reservationWorker";
 
 const app = express();
@@ -25,7 +26,12 @@ app.use(cors({
   credentials: true
 }));
 app.use(express.json({ limit: "1mb" }));
-app.use(pinoHttp());
+app.use(pinoHttp({
+  serializers: {
+    req: (req) => ({ id: req.id, method: req.method, url: req.url }),
+    res: (res) => ({ statusCode: res.statusCode })
+  }
+}));
 
 app.use("/api", rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -52,6 +58,7 @@ app.use("/api/cart", cartRoutes);
 app.use("/api/products", productRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/payments", paymentRoutes);
+app.use("/api/refunds", refundRoutes);
 
 app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   if (
@@ -105,4 +112,3 @@ process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);
 
 export default app;
-

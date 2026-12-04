@@ -1,4 +1,4 @@
-name: MarketSphere CI
+﻿name: MarketSphere CI
 
 on:
   push:
@@ -8,11 +8,46 @@ on:
 
 jobs:
   api:
-    name: Backend Build and Tests
+    name: API Build and Integration Tests
     runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: marketsphere
+          POSTGRES_PASSWORD: marketsphere_ci_password
+          POSTGRES_DB: marketsphere
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U marketsphere -d marketsphere"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
     defaults:
       run:
         working-directory: apps/api
+
+    env:
+      DATABASE_URL: postgresql://marketsphere:marketsphere_ci_password@localhost:5432/marketsphere?schema=public
+      REDIS_URL: redis://localhost:6379
+      API_PORT: 4002
+      WEB_ORIGIN: http://localhost:3002
+      JWT_ACCESS_SECRET: marketsphere_ci_access_secret_2026_only_for_tests
+      PAYMENT_WEBHOOK_SECRET: marketsphere_ci_webhook_secret_2026_only_for_tests
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -21,22 +56,58 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: apps/api/package-lock.json
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
       - name: Generate Prisma Client
         run: npx prisma generate
 
+      - name: Validate Prisma Schema
+        run: npx prisma validate
+
+      - name: Apply Database Migrations
+        run: npx prisma migrate deploy
+
       - name: Build API
         run: npm run build
+
+      - name: Start API
+        run: |
+          npm start > /tmp/marketsphere-api.log 2>&1 &
+          echo $! > /tmp/marketsphere-api.pid
+
+      - name: Wait for API readiness
+        run: |
+          for i in {1..30}; do
+            if curl --fail --silent http://localhost:4002/ready; then
+              echo "API is ready"
+              exit 0
+            fi
+            sleep 3
+          done
+
+          echo "API did not become ready"
+          cat /tmp/marketsphere-api.log
+          exit 1
+
+      - name: Run API Tests
+        run: npm test -- --runInBand
+
+      - name: Show API logs on failure
+        if: failure()
+        run: cat /tmp/marketsphere-api.log
 
   frontend:
     name: Frontend Build
     runs-on: ubuntu-latest
+
     defaults:
       run:
         working-directory: apps/web
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -45,9 +116,11 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
       - name: Build frontend
         env:
@@ -55,11 +128,13 @@ jobs:
         run: npm run build
 
   recommendation:
-    name: Python Tests
+    name: Recommendation Service Tests
     runs-on: ubuntu-latest
+
     defaults:
       run:
         working-directory: services/recommendation
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -68,9 +143,11 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+          cache: pip
+          cache-dependency-path: services/recommendation/requirements.txt
 
       - name: Install dependencies
         run: pip install -r requirements.txt
 
       - name: Run tests
-        run: python -m pytest tests -q
+        run: python -m pytest tests -v

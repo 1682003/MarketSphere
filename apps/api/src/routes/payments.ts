@@ -1,4 +1,4 @@
-import { Router, Response } from "express";
+﻿import { Router, Response } from "express";
 import { Prisma } from "@prisma/client";
 import { timingSafeEqual } from "crypto";
 import { z } from "zod";
@@ -36,13 +36,16 @@ router.post(
       }
 
       const now = new Date();
+
       if (
         order.reservations.length === 0 ||
         order.reservations.some(
           (r) => r.status !== "ACTIVE" || r.expiresAt <= now
         )
       ) {
-        return res.status(409).json({ error: "Reservation expired or unavailable" });
+        return res.status(409).json({
+          error: "Reservation expired or unavailable"
+        });
       }
 
       const payment = await prisma.payment.upsert({
@@ -67,7 +70,9 @@ router.post(
       });
     } catch (error) {
       console.error("Payment intent error:", error);
-      return res.status(500).json({ error: "Could not create payment intent" });
+      return res.status(500).json({
+        error: "Could not create payment intent"
+      });
     }
   }
 );
@@ -77,7 +82,9 @@ router.post("/webhooks/sandbox", async (req, res) => {
   const suppliedSecret = req.header("x-webhook-secret") ?? "";
 
   if (!configuredSecret) {
-    return res.status(503).json({ error: "Webhook secret is not configured" });
+    return res.status(503).json({
+      error: "Webhook secret is not configured"
+    });
   }
 
   const expected = Buffer.from(configuredSecret);
@@ -87,7 +94,9 @@ router.post("/webhooks/sandbox", async (req, res) => {
     expected.length !== supplied.length ||
     !timingSafeEqual(expected, supplied)
   ) {
-    return res.status(401).json({ error: "Invalid webhook signature" });
+    return res.status(401).json({
+      error: "Invalid webhook signature"
+    });
   }
 
   const parsed = webhookSchema.safeParse(req.body);
@@ -103,14 +112,6 @@ router.post("/webhooks/sandbox", async (req, res) => {
 
   try {
     const result = await prisma.$transaction(async (tx) => {
-      const existingEvent = await tx.paymentEvent.findUnique({
-        where: { eventId: event.eventId }
-      });
-
-      if (existingEvent) {
-        return { duplicate: true, paymentId: existingEvent.paymentId };
-      }
-
       const order = await tx.order.findUnique({
         where: { id: event.orderId },
         include: { reservations: true, payment: true }
@@ -118,6 +119,24 @@ router.post("/webhooks/sandbox", async (req, res) => {
 
       if (!order || !order.payment) {
         throw new Error("PAYMENT_NOT_FOUND");
+      }
+
+      const existingEvent = await tx.paymentEvent.findUnique({
+        where: { eventId: event.eventId }
+      });
+
+      if (existingEvent) {
+        if (
+          existingEvent.paymentId !== order.payment.id ||
+          existingEvent.eventType !== event.type
+        ) {
+          throw new Error("WEBHOOK_EVENT_ID_CONFLICT");
+        }
+
+        return {
+          duplicate: true,
+          paymentId: existingEvent.paymentId
+        };
       }
 
       if (order.payment.status !== "PENDING") {
@@ -135,6 +154,7 @@ router.post("/webhooks/sandbox", async (req, res) => {
 
       if (event.type === "SUCCESS") {
         const now = new Date();
+
         const active = order.reservations.filter(
           (r) => r.status === "ACTIVE" && r.expiresAt > now
         );
@@ -232,7 +252,10 @@ router.post("/webhooks/sandbox", async (req, res) => {
         });
       }
 
-      return { duplicate: false, paymentId: order.payment.id };
+      return {
+        duplicate: false,
+        paymentId: order.payment.id
+      };
     });
 
     if (result.duplicate) {
@@ -252,9 +275,29 @@ router.post("/webhooks/sandbox", async (req, res) => {
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === "P2002"
     ) {
-      return res.status(200).json({
-        message: "Duplicate event ignored",
-        duplicate: true
+      const [existingEvent, targetOrder] = await Promise.all([
+        prisma.paymentEvent.findUnique({
+          where: { eventId: event.eventId }
+        }),
+        prisma.order.findUnique({
+          where: { id: event.orderId },
+          select: { payment: { select: { id: true } } }
+        })
+      ]);
+
+      if (
+        existingEvent &&
+        existingEvent.paymentId === targetOrder?.payment?.id &&
+        existingEvent.eventType === event.type
+      ) {
+        return res.status(200).json({
+          message: "Duplicate event ignored",
+          duplicate: true
+        });
+      }
+
+      return res.status(409).json({
+        error: "Webhook event ID conflict"
       });
     }
 
@@ -262,6 +305,7 @@ router.post("/webhooks/sandbox", async (req, res) => {
       const conflicts = [
         "PAYMENT_NOT_FOUND",
         "PAYMENT_ALREADY_PROCESSED",
+        "WEBHOOK_EVENT_ID_CONFLICT",
         "RESERVATION_EXPIRED",
         "RESERVATION_NO_LONGER_ACTIVE",
         "INVENTORY_CONFIRMATION_FAILED",
@@ -269,12 +313,17 @@ router.post("/webhooks/sandbox", async (req, res) => {
       ];
 
       if (conflicts.includes(error.message)) {
-        return res.status(409).json({ error: error.message });
+        return res.status(409).json({
+          error: error.message
+        });
       }
     }
 
     console.error("Sandbox webhook error:", error);
-    return res.status(500).json({ error: "Webhook processing failed" });
+
+    return res.status(500).json({
+      error: "Webhook processing failed"
+    });
   }
 });
 

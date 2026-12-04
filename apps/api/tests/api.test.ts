@@ -1,4 +1,4 @@
-import request from "supertest";
+﻿import request from "supertest";
 
 const API = process.env.API_BASE_URL || "http://localhost:4002";
 
@@ -117,5 +117,25 @@ describe("MarketSphere API Integration Tests", () => {
     const response = await client.get("/api/orders/mine");
 
     expect(response.status).toBe(401);
+  });
+  test("11. Unauthenticated users cannot request refunds", async () => {
+    const response = await client
+      .post("/api/refunds/orders/00000000-0000-4000-8000-000000000000/refund")
+      .send({
+        idempotencyKey: `refund-unauth-${Date.now()}`
+      });
+
+    expect(response.status).toBe(401);
+  });
+
+  test("12. Customers cannot request administrative refunds", async () => {
+    const response = await client
+      .post("/api/refunds/orders/00000000-0000-4000-8000-000000000000/refund")
+      .set("Authorization", `Bearer ${customerToken}`)
+      .send({
+        idempotencyKey: `refund-customer-${Date.now()}`
+      });
+
+    expect(response.status).toBe(403);
   });
 });
