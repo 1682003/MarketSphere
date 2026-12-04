@@ -1,4 +1,4 @@
-import path from "path";
+﻿import path from "path";
 import dotenv from "dotenv";
 
 dotenv.config({ path: path.resolve(process.cwd(), "../../.env") });
@@ -11,6 +11,7 @@ import pinoHttp from "pino-http";
 import { ZodError } from "zod";
 import { prisma } from "./database";
 import authRoutes from "./routes/auth";
+import cartRoutes from "./routes/cart";
 import productRoutes from "./routes/products";
 import orderRoutes from "./routes/orders";
 import paymentRoutes from "./routes/payments";
@@ -47,11 +48,21 @@ app.get("/ready", async (_req, res) => {
 });
 
 app.use("/api/auth", authRoutes);
+app.use("/api/cart", cartRoutes);
 app.use("/api/products", productRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/payments", paymentRoutes);
 
 app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "type" in error &&
+    error.type === "entity.parse.failed"
+  ) {
+    return res.status(400).json({ error: "Invalid JSON request body" });
+  }
+
   if (error instanceof ZodError) {
     return res.status(400).json({
       error: "Validation failed",
@@ -94,3 +105,4 @@ process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);
 
 export default app;
+

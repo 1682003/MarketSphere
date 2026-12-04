@@ -157,4 +157,54 @@ router.patch(
   }
 );
 
+
+router.patch(
+  "/:productId/status",
+  authenticate,
+  authorize(Role.SELLER, Role.ADMIN),
+  async (req: AuthRequest, res, next) => {
+    try {
+      const params = z.object({
+        productId: z.string().uuid()
+      }).safeParse(req.params);
+
+      const body = z.object({
+        status: z.enum(["ACTIVE", "INACTIVE", "DRAFT"])
+      }).safeParse(req.body);
+
+      if (!params.success || !body.success) {
+        return res.status(400).json({
+          error: "Invalid product status request"
+        });
+      }
+
+      const product = await prisma.product.findFirst({
+        where: {
+          id: params.data.productId,
+          ...(req.user!.role === Role.ADMIN
+            ? {}
+            : { sellerId: req.user!.id })
+        }
+      });
+
+      if (!product) {
+        return res.status(404).json({
+          error: "Product not found"
+        });
+      }
+
+      const updated = await prisma.product.update({
+        where: { id: product.id },
+        data: { status: body.data.status }
+      });
+
+      return res.json({
+        message: "Product status updated",
+        product: updated
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
 export default router;

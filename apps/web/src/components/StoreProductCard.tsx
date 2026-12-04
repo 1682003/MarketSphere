@@ -1,5 +1,7 @@
 ﻿"use client";
 
+import { useState } from "react";
+
 type Product = {
   id: string;
   title: string;
@@ -12,9 +14,12 @@ type Product = {
     inventory?: {
       quantity: number;
       reserved: number;
-    };
+    } | null;
   }>;
 };
+
+const API =
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:4002";
 
 export default function StoreProductCard({ product }: { product: Product }) {
   const variant = product.variants?.[0];
@@ -25,34 +30,75 @@ export default function StoreProductCard({ product }: { product: Product }) {
     (inventory?.quantity ?? 0) - (inventory?.reserved ?? 0)
   );
 
-  function addToCart() {
-    if (!variant || available <= 0) return;
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
 
-    const existing = JSON.parse(
-      localStorage.getItem("marketsphere_cart") || "[]"
-    );
+  async function addToCart() {
+    if (!variant || available <= 0 || busy) return;
 
-    const found = existing.find(
-      (item: { variantId: string }) => item.variantId === variant.id
-    );
+    const token = localStorage.getItem("marketsphere_token");
 
-    if (found) {
-      if (found.quantity >= available) {
-        alert("Maximum available stock reached.");
-        return;
-      }
-      found.quantity += 1;
-    } else {
-      existing.push({
-        variantId: variant.id,
-        title: product.title,
-        price: Number(variant.price),
-        quantity: 1,
-      });
+    if (!token) {
+      setMessage("Please sign in before adding products to your cart.");
+      return;
     }
 
-    localStorage.setItem("marketsphere_cart", JSON.stringify(existing));
-    alert("Product added to cart.");
+    setBusy(true);
+    setMessage("");
+
+    try {
+      const cartResponse = await fetch(`${API}/api/cart`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        cache: "no-store",
+      });
+
+      const cartData = await cartResponse.json();
+
+      if (!cartResponse.ok) {
+        throw new Error(cartData.error || "Could not access your cart.");
+      }
+
+      const cartItems = cartData.cart?.items || [];
+
+      const existing = cartItems.find(
+        (item: { variantId: string; quantity: number }) =>
+          item.variantId === variant.id
+      );
+
+      const nextQuantity = existing ? existing.quantity + 1 : 1;
+
+      if (nextQuantity > available) {
+        throw new Error("Maximum available stock reached.");
+      }
+
+      const response = await fetch(`${API}/api/cart/items`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          variantId: variant.id,
+          quantity: nextQuantity,
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || "Could not add product.");
+      }
+
+      setMessage("Product saved to your account cart.");
+    } catch (error) {
+      setMessage(
+        error instanceof Error ? error.message : "Could not add product."
+      );
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -85,12 +131,18 @@ export default function StoreProductCard({ product }: { product: Product }) {
         </div>
 
         <button
-          disabled={!variant || available <= 0}
+          disabled={!variant || available <= 0 || busy}
           onClick={addToCart}
           className="mt-5 w-full rounded-xl bg-indigo-600 px-4 py-3 font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-gray-300"
         >
-          {available > 0 ? "Add to Cart" : "Unavailable"}
+          {busy ? "Adding..." : available > 0 ? "Add to Cart" : "Unavailable"}
         </button>
+
+        {message && (
+          <p className="mt-3 break-words text-xs text-indigo-700" role="status">
+            {message}
+          </p>
+        )}
       </div>
     </article>
   );
