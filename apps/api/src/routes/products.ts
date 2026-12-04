@@ -43,6 +43,19 @@ router.post(
         initialStock: z.number().int().min(0).max(100000)
       }).parse(req.body);
 
+      if (req.user!.role === Role.SELLER) {
+        const sellerProfile = await prisma.sellerProfile.findUnique({
+          where: { userId: req.user!.id },
+          select: { status: true }
+        });
+
+        if (!sellerProfile || sellerProfile.status !== "APPROVED") {
+          return res.status(403).json({
+            error: "Seller account must be approved before publishing products"
+          });
+        }
+      }
+
       const product = await prisma.product.create({
         data: {
           sellerId: req.user!.id,

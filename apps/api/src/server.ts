@@ -16,6 +16,7 @@ import productRoutes from "./routes/products";
 import orderRoutes from "./routes/orders";
 import paymentRoutes from "./routes/payments";
 import refundRoutes from "./routes/refunds";
+import sellerRoutes from "./routes/sellers";
 import { expireReservations } from "./workers/reservationWorker";
 
 const app = express();
@@ -59,6 +60,7 @@ app.use("/api/products", productRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/payments", paymentRoutes);
 app.use("/api/refunds", refundRoutes);
+app.use("/api/sellers", sellerRoutes);
 
 app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   if (
