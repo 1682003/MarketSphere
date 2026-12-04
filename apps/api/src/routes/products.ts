@@ -1,4 +1,4 @@
-﻿import { Router } from "express";
+import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../database";
 import { authenticate, authorize, AuthRequest } from "../middleware/auth";
@@ -69,6 +69,88 @@ router.post(
       });
 
       res.status(201).json({ product });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+
+router.patch(
+  "/:productId/variants/:variantId/inventory",
+  authenticate,
+  authorize(Role.SELLER, Role.ADMIN),
+  async (req: AuthRequest, res, next) => {
+    try {
+      const params = z.object({
+        productId: z.string().uuid(),
+        variantId: z.string().uuid()
+      }).safeParse(req.params);
+
+      const body = z.object({
+        quantity: z.number().int().min(0).max(100000)
+      }).safeParse(req.body);
+
+      if (!params.success || !body.success) {
+        return res.status(400).json({
+          error: "Invalid inventory update request"
+        });
+      }
+
+      const { productId, variantId } = params.data;
+      const { quantity } = body.data;
+
+      const result = await prisma.$transaction(async (tx) => {
+        const variant = await tx.productVariant.findFirst({
+          where: {
+            id: variantId,
+            productId,
+            ...(req.user!.role === Role.ADMIN
+              ? {}
+              : { product: { is: { sellerId: req.user!.id } } })
+          },
+          include: { inventory: true }
+        });
+
+        if (!variant || !variant.inventory) {
+          return { notFound: true as const };
+        }
+
+        const updated = await tx.inventory.updateMany({
+          where: {
+            variantId,
+            reserved: { lte: quantity }
+          },
+          data: { quantity }
+        });
+
+        if (updated.count !== 1) {
+          return { conflict: true as const };
+        }
+
+        const inventory = await tx.inventory.findUnique({
+          where: { variantId }
+        });
+
+        return { inventory };
+      });
+
+      if ("notFound" in result) {
+        return res.status(404).json({
+          error: "Product variant not found"
+        });
+      }
+
+      if ("conflict" in result) {
+        return res.status(409).json({
+          error: "New stock cannot be lower than reserved stock"
+        });
+      }
+
+      return res.json({
+        message: "Inventory updated successfully",
+        inventory: result.inventory
+      });
     } catch (error) {
       next(error);
     }

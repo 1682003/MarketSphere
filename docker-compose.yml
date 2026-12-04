@@ -31,6 +31,50 @@
       timeout: 5s
       retries: 5
 
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: marketsphere-api
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://marketsphere:${POSTGRES_PASSWORD}@postgres:5432/marketsphere?schema=public
+      REDIS_URL: redis://redis:6379
+      API_PORT: 4002
+      WEB_ORIGIN: http://localhost:3002
+    ports:
+      - "4002:4002"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: sh -c "npx prisma migrate deploy && npm start"
+
+  recommendation:
+    build:
+      context: ./services/recommendation
+      dockerfile: Dockerfile
+    container_name: marketsphere-recommendation
+    restart: unless-stopped
+    ports:
+      - "8002:8002"
+
+  web:
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:4002
+    container_name: marketsphere-web
+    restart: unless-stopped
+    ports:
+      - "3002:3000"
+    depends_on:
+      - api
+
 volumes:
   marketsphere-postgres-data:
   marketsphere-redis-data:

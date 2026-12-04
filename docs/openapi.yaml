@@ -1,0 +1,185 @@
+﻿openapi: 3.0.3
+info:
+  title: MarketSphere API
+  version: 1.0.0
+  description: REST API for the MarketSphere multi-vendor marketplace.
+
+servers:
+  - url: http://localhost:4002
+    description: Local development server
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+
+paths:
+  /health:
+    get:
+      summary: API health check
+      responses:
+        '200':
+          description: API is running
+
+  /ready:
+    get:
+      summary: Database readiness check
+      responses:
+        '200':
+          description: API and database are ready
+
+  /api/auth/register:
+    post:
+      summary: Register a user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                password:
+                  type: string
+                name:
+                  type: string
+      responses:
+        '201':
+          description: Registration successful
+        '400':
+          description: Invalid request
+
+  /api/auth/login:
+    post:
+      summary: Login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                password:
+                  type: string
+      responses:
+        '200':
+          description: Login successful
+        '401':
+          description: Invalid credentials
+
+  /api/products:
+    get:
+      summary: List active products
+      responses:
+        '200':
+          description: Product list
+    post:
+      summary: Create a product
+      security:
+        - bearerAuth: []
+      responses:
+        '201':
+          description: Product created
+        '401':
+          description: Authentication required
+
+  /api/products/{productId}/variants/{variantId}/inventory:
+    patch:
+      summary: Update product inventory
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: variantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                quantity:
+                  type: integer
+                  minimum: 0
+      responses:
+        '200':
+          description: Inventory updated
+        '401':
+          description: Authentication required
+        '409':
+          description: Quantity conflicts with reserved stock
+
+  /api/orders/checkout:
+    post:
+      summary: Create checkout order
+      security:
+        - bearerAuth: []
+      responses:
+        '201':
+          description: Order created
+        '401':
+          description: Authentication required
+
+  /api/orders/mine:
+    get:
+      summary: Get authenticated user's orders
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: User orders
+
+  /api/payments/orders/{orderId}/intent:
+    post:
+      summary: Create sandbox payment intent
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Payment intent created
+        '401':
+          description: Authentication required
+
+  /api/payments/webhooks/sandbox:
+    post:
+      summary: Process sandbox payment webhook
+      parameters:
+        - name: x-webhook-secret
+          in: header
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Webhook processed
+        '401':
+          description: Invalid webhook secret
