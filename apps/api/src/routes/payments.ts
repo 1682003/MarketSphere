@@ -1,4 +1,4 @@
-﻿import { Router, Response } from "express";
+import { Router, Response } from "express";
 import { Prisma } from "@prisma/client";
 import { timingSafeEqual } from "crypto";
 import { z } from "zod";
@@ -195,6 +195,17 @@ router.post("/webhooks/sandbox", async (req, res) => {
           if (inventory.count !== 1) {
             throw new Error("INVENTORY_CONFIRMATION_FAILED");
           }
+
+          await tx.inventoryMovement.create({
+            data: {
+              variantId: reservation.variantId,
+              type: "SALE",
+              quantityDelta: -reservation.quantity,
+              reservedDelta: -reservation.quantity,
+              reference: `ORDER:${order.id}`,
+              idempotencyKey: `SALE:${reservation.id}`
+            }
+          });
         }
 
         await tx.payment.update({
@@ -235,6 +246,16 @@ router.post("/webhooks/sandbox", async (req, res) => {
             if (inventory.count !== 1) {
               throw new Error("INVENTORY_RELEASE_FAILED");
             }
+
+            await tx.inventoryMovement.create({
+              data: {
+                variantId: reservation.variantId,
+                type: "RESERVATION_RELEASE",
+                reservedDelta: -reservation.quantity,
+                reference: `ORDER:${order.id}`,
+                idempotencyKey: `RELEASE:${reservation.id}`
+              }
+            });
           }
         }
 

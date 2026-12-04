@@ -1,4 +1,4 @@
-import { prisma } from "../database";
+﻿import { prisma } from "../database";
 
 export async function expireReservations() {
   const now = new Date();
@@ -46,6 +46,16 @@ export async function expireReservations() {
         if (inventory.count !== 1) {
           throw new Error("INVENTORY_RELEASE_FAILED");
         }
+
+        await tx.inventoryMovement.create({
+          data: {
+            variantId: reservation.variantId,
+            type: "RESERVATION_RELEASE",
+            reservedDelta: -reservation.quantity,
+            reference: `EXPIRED_ORDER:${reservation.orderId}`,
+            idempotencyKey: `EXPIRED_RELEASE:${reservation.id}`
+          }
+        });
 
         await tx.order.updateMany({
           where: {

@@ -1,4 +1,4 @@
-import { Router, Response } from "express";
+﻿import { Router, Response } from "express";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../database";
@@ -111,7 +111,7 @@ router.post(
           });
         }
 
-        return tx.order.create({
+        const createdOrder = await tx.order.create({
           data: {
             userId,
             total,
@@ -132,6 +132,19 @@ router.post(
             reservations: true
           }
         });
+
+        await tx.inventoryMovement.createMany({
+          data: createdOrder.reservations.map((reservation) => ({
+            variantId: reservation.variantId,
+            type: "RESERVATION" as const,
+            reservedDelta: reservation.quantity,
+            reference: `ORDER:${createdOrder.id}`,
+            idempotencyKey: `RESERVE:${reservation.id}`,
+            actorId: userId
+          }))
+        });
+
+        return createdOrder;
       });
 
       return res.status(201).json({

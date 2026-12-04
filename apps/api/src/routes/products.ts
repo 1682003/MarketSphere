@@ -145,6 +145,20 @@ router.patch(
           where: { variantId }
         });
 
+        const quantityDelta = quantity - variant.inventory.quantity;
+
+        if (quantityDelta !== 0) {
+          await tx.inventoryMovement.create({
+            data: {
+              variantId,
+              type: "ADJUSTMENT",
+              quantityDelta,
+              actorId: req.user!.id,
+              reference: "MANUAL_STOCK_ADJUSTMENT"
+            }
+          });
+        }
+
         return { inventory };
       });
 
