@@ -11,7 +11,7 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:seed": "tsx prisma/seed.ts",
-    "test": "jest --runInBand"
+    "test": "jest --runInBand --coverage"
   },
   "dependencies": {
     "@prisma/client": "6.19.0",
