@@ -36,24 +36,24 @@ The platform consists of:
 
 ~~~text
 MarketSphere/
-├── apps/
-│   ├── api/
-│   │   ├── prisma/
-│   │   ├── src/
-│   │   └── tests/
-│   └── web/
-│       └── src/
-├── services/
-│   └── recommendation/
-│       ├── app/
-│       └── tests/
-├── docs/
-├── postman/
-├── .github/
-│   └── workflows/
-├── docker-compose.yml
-├── .env.example
-└── README.md
+|-- apps/
+|   |-- api/
+|   |   |-- prisma/
+|   |   |-- src/
+|   |   `-- tests/
+|   `-- web/
+|       `-- src/
+|-- services/
+|   `-- recommendation/
+|       |-- app/
+|       `-- tests/
+|-- docs/
+|-- postman/
+|-- .github/
+|   `-- workflows/
+|-- docker-compose.yml
+|-- .env.example
+`-- README.md
 ~~~
 
 ## 4. Prerequisites
@@ -217,16 +217,24 @@ npm run build
 | GET | `/ready` | Database readiness |
 | POST | `/api/auth/register` | User registration |
 | POST | `/api/auth/login` | User login |
-| GET | `/api/products` | List active products |
+| POST | `/api/auth/refresh` | Refresh token rotation |
+| POST | `/api/auth/logout` | Revoke refresh token |
+| GET | `/api/categories` | List categories |
+| GET | `/api/products` | List products |
 | POST | `/api/products` | Create product |
-| PATCH | `/api/products/:productId/variants/:variantId/inventory` | Update inventory |
-| POST | `/api/orders/checkout` | Create order |
+| GET | `/api/cart` | Get authenticated user's cart |
+| PUT | `/api/cart/items` | Add or update cart items |
+| DELETE | `/api/cart/items/:variantId` | Remove cart item |
+| POST | `/api/orders/checkout` | Create order and reserve inventory |
 | GET | `/api/orders/mine` | Customer order history |
 | POST | `/api/payments/orders/:orderId/intent` | Create sandbox payment intent |
 | POST | `/api/payments/webhooks/sandbox` | Process sandbox payment event |
+| POST | `/api/refunds` | Request authorized refund |
+| POST | `/api/sellers/apply` | Seller application |
+| GET | `/api/warehouse/inventory` | Warehouse inventory |
+| GET | `/api/warehouse/movements` | Inventory movement history |
 
-Protected endpoints require a Bearer access token.
-
+Protected endpoints require authentication and appropriate role permissions.
 ## 13. Architecture and Technical Documentation
 
 Additional documentation:
@@ -259,7 +267,7 @@ It is not connected to a real payment gateway and must not be used to collect ac
 - Payment processing is sandbox-only.
 - Production deployment configuration is still required.
 - Access and refresh token authentication is implemented; browser token storage and production session security require further hardening.
-- Recommendation service database integration requires further implementation.
+- The recommendation service currently operates independently; production data integration remains future work.
 
 ## 17. License
 
