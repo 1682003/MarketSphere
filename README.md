@@ -1,4 +1,4 @@
-﻿# MarketSphere
+# MarketSphere
 
 Multi-Vendor Commerce, Inventory and Order Management Platform.
 
@@ -25,7 +25,7 @@ The platform consists of:
 | Backend | Node.js, Express, TypeScript |
 | Database | PostgreSQL |
 | ORM | Prisma |
-| Cache and Queue | Redis, BullMQ |
+| Infrastructure | Redis (available in Docker Compose) |
 | Recommendation | Python, FastAPI |
 | Validation | Zod |
 | API Testing | Jest |
@@ -85,7 +85,7 @@ docker compose ps
 
 PostgreSQL is configured on port 5435.
 
-Redis is configured on port 6381.
+Redis is exposed on host port 6381 (container port 6379). The API connects internally using redis://redis:6379. Redis is available as infrastructure; the current reservation expiry worker uses a process-level interval rather than BullMQ.
 
 ## 7. Backend Setup
 
@@ -130,10 +130,12 @@ npm run dev
 Local frontend:
 
 ~~~text
-http://localhost:3000
+http://localhost:3000 (direct development server)
 ~~~
 
 Configure `NEXT_PUBLIC_API_URL` to point to the backend API.
+
+For the Docker Compose deployment, the frontend is available at http://localhost:3002.
 
 ## 9. Python Recommendation Service
 
@@ -256,7 +258,7 @@ It is not connected to a real payment gateway and must not be used to collect ac
 
 - Payment processing is sandbox-only.
 - Production deployment configuration is still required.
-- Production-grade authentication and token handling require further hardening.
+- Access and refresh token authentication is implemented; browser token storage and production session security require further hardening.
 - Recommendation service database integration requires further implementation.
 
 ## 17. License

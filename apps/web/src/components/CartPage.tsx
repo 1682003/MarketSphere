@@ -1,7 +1,8 @@
-﻿"use client";
+"use client";
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { authenticatedFetch } from "@/lib/auth";
 
 const API =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:4002";
@@ -39,7 +40,7 @@ export default function CartPage() {
     async (path: string, options: RequestInit = {}) => {
       const accessToken = localStorage.getItem("marketsphere_token");
 
-      const response = await fetch(`${API}/api/cart${path}`, {
+      const response = await authenticatedFetch(`${API}/api/cart${path}`, {
         ...options,
         headers: {
           "Content-Type": "application/json",
@@ -164,11 +165,11 @@ export default function CartPage() {
     setBusy(true);
 
     try {
-      const response = await fetch(`${API}/api/orders/checkout`, {
+      const response = await authenticatedFetch(`${API}/api/orders/checkout`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${accessToken}`,
+          Authorization: `Bearer ${localStorage.getItem("marketsphere_token") || accessToken}`,
         },
         body: JSON.stringify({
           idempotencyKey: crypto.randomUUID(),
@@ -185,11 +186,33 @@ export default function CartPage() {
         throw new Error(result.error || "Checkout failed.");
       }
 
+      let paymentMessage = "Payment intent could not be created. Contact support with your order ID.";
+
+      try {
+        const intent = await authenticatedFetch(`${API}/api/payments/orders/${result.order.id}/intent`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${localStorage.getItem("marketsphere_token") || accessToken}`,
+          },
+        });
+
+        const intentResult = await intent.json().catch(() => ({}));
+
+        if (intent.ok) {
+          paymentMessage = `Sandbox payment intent created. Amount: Rs. ${Number(intentResult.payment.amount).toFixed(2)}. Payment status: ${intentResult.payment.status}.`;
+        } else {
+          paymentMessage = intentResult.error || paymentMessage;
+        }
+      } catch {
+        paymentMessage = "Order created, but payment intent could not be reached.";
+      }
+
       await request("/", { method: "DELETE" });
       setItems([]);
 
       setMessage(
-        `Order created successfully. Order ID: ${result.order.id}. Payment is pending.`
+        `Order created: ${result.order.id}. ${paymentMessage} This is sandbox payment processing, not a real payment gateway.`
       );
     } catch (error) {
       setMessage(

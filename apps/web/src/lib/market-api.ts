@@ -1,5 +1,8 @@
-﻿const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:4002";
+const API_BASE_URL =
+  process.env.API_INTERNAL_URL ||
+  (process.env.NODE_ENV === "production"
+    ? "http://api:4002"
+    : process.env.NEXT_PUBLIC_API_URL || "http://localhost:4002");
 
 export async function getProducts(): Promise<unknown[]> {
   const response = await fetch(`${API_BASE_URL}/api/products`, {

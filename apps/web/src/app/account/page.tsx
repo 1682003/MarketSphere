@@ -1,4 +1,5 @@
-﻿"use client";
+"use client";
+import { saveSession } from "@/lib/auth";
 
 import { useState } from "react";
 
@@ -42,9 +43,10 @@ export default function AccountPage() {
         setMode("login");
         setPassword("");
       } else {
-        localStorage.setItem("marketsphere_token", data.accessToken);
+        saveSession(data);
         localStorage.setItem("marketsphere_user", JSON.stringify(data.user));
-        setMessage("Login successful. Your account is ready.");
+        setMessage("Login successful. Redirecting...");
+        window.location.href = "/dashboard";
       }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Something went wrong.");
@@ -57,7 +59,7 @@ export default function AccountPage() {
     <main className="min-h-screen bg-slate-50 px-5 py-16">
       <div className="mx-auto max-w-md rounded-2xl border bg-white p-8 shadow-sm">
         <a href="/store" className="text-sm font-semibold text-indigo-600">
-          ← Back to marketplace
+          â† Back to marketplace
         </a>
 
         <h1 className="mt-6 text-3xl font-bold text-slate-900">

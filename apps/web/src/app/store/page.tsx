@@ -47,7 +47,7 @@ function ProductCard({ value }: { value: unknown }) {
   return (
     <article className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
       <div className="flex h-40 items-center justify-center bg-gradient-to-br from-indigo-100 to-purple-100">
-        <span className="text-5xl">📦</span>
+        <span className="text-5xl">ðŸ“¦</span>
       </div>
 
       <div className="p-5">
@@ -65,7 +65,7 @@ function ProductCard({ value }: { value: unknown }) {
 
         <div className="mt-4 flex items-center justify-between">
           <span className="text-xl font-bold text-gray-900">
-            {price === "Price unavailable" ? price : `₹${price}`}
+            {price === "Price unavailable" ? price : `â‚¹${price}`}
           </span>
 
           <span
@@ -83,7 +83,7 @@ function ProductCard({ value }: { value: unknown }) {
           disabled={available <= 0}
           className="mt-5 w-full rounded-xl bg-indigo-600 px-4 py-3 font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-gray-300"
         >
-          {available > 0 ? "Add to Cart — Coming Soon" : "Unavailable"}
+          {available > 0 ? "Add to Cart â€” Coming Soon" : "Unavailable"}
         </button>
       </div>
     </article>
@@ -109,9 +109,9 @@ export default async function StorePage() {
           </Link>
 
           <div className="flex items-center gap-5 text-sm font-semibold text-gray-600">
-            <span>Products</span>
+            <Link href="/store" className="hover:text-indigo-600">Products</Link>
             <a href="/account" className="hover:text-indigo-600">Account</a><a href="/cart" className="hover:text-indigo-600">Cart</a>
-            <Link href="/" className="hover:text-indigo-600">
+            <Link href="/dashboard" className="hover:text-indigo-600">
               Dashboard
             </Link>
           </div>
@@ -183,7 +183,7 @@ export default async function StorePage() {
       </section>
 
       <footer className="border-t bg-white px-6 py-8 text-center text-sm text-gray-500">
-        MarketSphere — Multi-Vendor Commerce Platform
+        MarketSphere â€” Multi-Vendor Commerce Platform
       </footer>
     </main>
   );

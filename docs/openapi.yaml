@@ -2,11 +2,21 @@
 info:
   title: MarketSphere API
   version: 1.0.0
-  description: REST API for the MarketSphere multi-vendor marketplace.
-
+  description: Multi-vendor commerce API. Payments and refunds currently use sandbox workflows.
 servers:
   - url: http://localhost:4002
-    description: Local development server
+    description: Local API
+tags:
+  - name: System
+  - name: Authentication
+  - name: Products
+  - name: Categories
+  - name: Cart
+  - name: Orders
+  - name: Payments
+  - name: Refunds
+  - name: Sellers
+  - name: Warehouse
 
 components:
   securitySchemes:
@@ -14,17 +24,48 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-
   schemas:
     Error:
       type: object
       properties:
         error:
           type: string
+    AuthTokens:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        refreshToken:
+          type: string
+        expiresIn:
+          type: integer
+          example: 900
+        user:
+          type: object
+          additionalProperties: true
+    Product:
+      type: object
+      additionalProperties: true
+    Cart:
+      type: object
+      additionalProperties: true
+    Order:
+      type: object
+      additionalProperties: true
+    Idempotency:
+      type: object
+      required:
+        - idempotencyKey
+      properties:
+        idempotencyKey:
+          type: string
+          minLength: 8
+          maxLength: 100
 
 paths:
   /health:
     get:
+      tags: [System]
       summary: API health check
       responses:
         '200':
@@ -32,61 +73,137 @@ paths:
 
   /ready:
     get:
+      tags: [System]
       summary: Database readiness check
       responses:
         '200':
-          description: API and database are ready
+          description: Database connection is ready
+        '503':
+          description: Dependency unavailable
 
   /api/auth/register:
     post:
-      summary: Register a user
+      tags: [Authentication]
+      summary: Register a customer or seller
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
+              required: [name, email, password]
               properties:
-                email:
-                  type: string
-                password:
-                  type: string
                 name:
                   type: string
+                  minLength: 2
+                  maxLength: 80
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  minLength: 8
+                  maxLength: 100
+                role:
+                  type: string
+                  enum: [CUSTOMER, SELLER]
       responses:
         '201':
-          description: Registration successful
+          description: Account created
         '400':
-          description: Invalid request
+          description: Validation error
+        '409':
+          description: Account already exists
 
   /api/auth/login:
     post:
-      summary: Login
+      tags: [Authentication]
+      summary: Login and receive access and refresh tokens
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
+              required: [email, password]
               properties:
                 email:
                   type: string
+                  format: email
                 password:
                   type: string
       responses:
         '200':
           description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokens'
         '401':
           description: Invalid credentials
 
+  /api/auth/refresh:
+    post:
+      tags: [Authentication]
+      summary: Rotate refresh token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken:
+                  type: string
+      responses:
+        '200':
+          description: New token pair issued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokens'
+        '401':
+          description: Invalid, expired or revoked refresh token
+
+  /api/auth/logout:
+    post:
+      tags: [Authentication]
+      summary: Revoke refresh token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken:
+                  type: string
+      responses:
+        '200':
+          description: Logout successful
+        '400':
+          description: Invalid request
+
+  /api/categories:
+    get:
+      tags: [Categories]
+      summary: List product categories
+      responses:
+        '200':
+          description: Category collection
+
   /api/products:
     get:
+      tags: [Products]
       summary: List active products
       responses:
         '200':
-          description: Product list
+          description: Product collection
     post:
-      summary: Create a product
+      tags: [Products]
+      summary: Create a seller product
       security:
         - bearerAuth: []
       responses:
@@ -94,10 +211,13 @@ paths:
           description: Product created
         '401':
           description: Authentication required
+        '403':
+          description: Seller role or approval required
 
-  /api/products/{productId}/variants/{variantId}/inventory:
+  /api/products/{productId}/status:
     patch:
-      summary: Update product inventory
+      tags: [Products]
+      summary: Update product status
       security:
         - bearerAuth: []
       parameters:
@@ -107,52 +227,145 @@ paths:
           schema:
             type: string
             format: uuid
-        - name: variantId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
+              required: [status]
               properties:
-                quantity:
-                  type: integer
-                  minimum: 0
+                status:
+                  type: string
+                  enum: [DRAFT, ACTIVE, ARCHIVED]
       responses:
         '200':
-          description: Inventory updated
-        '401':
-          description: Authentication required
-        '409':
-          description: Quantity conflicts with reserved stock
+          description: Product status updated
+        '403':
+          description: Seller ownership or approval restriction
+        '404':
+          description: Product not found
 
-  /api/orders/checkout:
-    post:
-      summary: Create checkout order
+  /api/cart:
+    get:
+      tags: [Cart]
+      summary: Get current user's cart
       security:
         - bearerAuth: []
       responses:
+        '200':
+          description: Cart returned
+        '401':
+          description: Authentication required
+    delete:
+      tags: [Cart]
+      summary: Clear current user's cart
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Cart cleared
+
+  /api/cart/items:
+    put:
+      tags: [Cart]
+      summary: Add or update cart item quantity
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [variantId, quantity]
+              properties:
+                variantId:
+                  type: string
+                  format: uuid
+                quantity:
+                  type: integer
+                  minimum: 1
+                  maximum: 100
+      responses:
+        '200':
+          description: Cart updated
+        '400':
+          description: Invalid quantity or unavailable stock
+        '401':
+          description: Authentication required
+
+  /api/cart/items/{variantId}:
+    delete:
+      tags: [Cart]
+      summary: Remove item from current user's cart
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: variantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Cart item removed
+
+  /api/orders/checkout:
+    post:
+      tags: [Orders]
+      summary: Create order and reserve inventory
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [idempotencyKey, items]
+              properties:
+                idempotencyKey:
+                  type: string
+                  minLength: 8
+                  maxLength: 100
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  items:
+                    type: object
+                    required: [variantId, quantity]
+                    properties:
+                      variantId:
+                        type: string
+                        format: uuid
+                      quantity:
+                        type: integer
+                        minimum: 1
+                        maximum: 100
+      responses:
         '201':
-          description: Order created
+          description: Order created and inventory reserved
+        '409':
+          description: Insufficient stock or idempotency conflict
         '401':
           description: Authentication required
 
   /api/orders/mine:
     get:
-      summary: Get authenticated user's orders
+      tags: [Orders]
+      summary: List current user's orders
       security:
         - bearerAuth: []
       responses:
         '200':
-          description: User orders
+          description: User order collection
 
   /api/payments/orders/{orderId}/intent:
     post:
+      tags: [Payments]
       summary: Create sandbox payment intent
       security:
         - bearerAuth: []
@@ -165,12 +378,15 @@ paths:
             format: uuid
       responses:
         '200':
-          description: Payment intent created
-        '401':
-          description: Authentication required
+          description: Sandbox payment intent
+        '403':
+          description: Order does not belong to user
+        '409':
+          description: Order or reservation cannot be paid
 
   /api/payments/webhooks/sandbox:
     post:
+      tags: [Payments]
       summary: Process sandbox payment webhook
       parameters:
         - name: x-webhook-secret
@@ -178,16 +394,38 @@ paths:
           required: true
           schema:
             type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [eventId, orderId, type]
+              properties:
+                eventId:
+                  type: string
+                  minLength: 8
+                  maxLength: 150
+                orderId:
+                  type: string
+                  format: uuid
+                type:
+                  type: string
+                  enum: [SUCCESS, FAILED]
+                providerReference:
+                  type: string
       responses:
         '200':
-          description: Webhook processed
+          description: Webhook processed or duplicate event acknowledged
         '401':
           description: Invalid webhook secret
+        '409':
+          description: Payment state conflict
 
   /api/refunds/orders/{orderId}/refund:
     post:
-      summary: Issue a full sandbox refund for an order
-      description: Restricted to ADMIN and SUPPORT users. This records a sandbox refund and does not contact a real payment provider.
+      tags: [Refunds]
+      summary: Issue sandbox refund
       security:
         - bearerAuth: []
       parameters:
@@ -203,8 +441,7 @@ paths:
           application/json:
             schema:
               type: object
-              required:
-                - idempotencyKey
+              required: [idempotencyKey]
               properties:
                 idempotencyKey:
                   type: string
@@ -214,17 +451,192 @@ paths:
                   type: string
                   maxLength: 500
       responses:
-        '201':
-          description: Sandbox refund recorded
         '200':
-          description: Duplicate idempotent refund request
-        '400':
-          description: Invalid request
-        '401':
-          description: Authentication required
+          description: Refund completed or duplicate request acknowledged
         '403':
           description: ADMIN or SUPPORT role required
-        '404':
-          description: Order or payment not found
         '409':
-          description: Refund conflict
+          description: Refund state or idempotency conflict
+
+  /api/sellers/apply:
+    post:
+      tags: [Sellers]
+      summary: Apply for seller onboarding
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Seller application submitted
+        '401':
+          description: Authentication required
+
+  /api/sellers/me:
+    get:
+      tags: [Sellers]
+      summary: Get seller profile and statistics
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Seller profile
+        '403':
+          description: Seller or admin role required
+
+  /api/sellers/me/products:
+    get:
+      tags: [Sellers]
+      summary: List seller's products
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Seller product collection
+
+  /api/sellers/me/orders:
+    get:
+      tags: [Sellers]
+      summary: List orders containing seller's items
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Seller order collection
+
+  /api/sellers/admin/pending:
+    get:
+      tags: [Sellers]
+      summary: List pending seller applications
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Pending applications
+        '403':
+          description: ADMIN role required
+
+  /api/sellers/admin/{sellerId}/status:
+    patch:
+      tags: [Sellers]
+      summary: Approve, reject or suspend seller
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: sellerId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [APPROVED, REJECTED, SUSPENDED]
+      responses:
+        '200':
+          description: Seller status updated
+        '403':
+          description: ADMIN role required
+
+  /api/warehouse/inventory:
+    get:
+      tags: [Warehouse]
+      summary: List inventory and available stock
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Inventory collection
+        '403':
+          description: WAREHOUSE or ADMIN role required
+
+  /api/warehouse/inventory/{variantId}/adjust:
+    post:
+      tags: [Warehouse]
+      summary: Adjust inventory quantity
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: variantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [quantity, reason]
+              properties:
+                quantity:
+                  type: integer
+                  minimum: 0
+                  maximum: 100000
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 300
+      responses:
+        '200':
+          description: Inventory adjusted
+        '409':
+          description: Adjustment conflicts with reserved stock
+
+  /api/warehouse/orders:
+    get:
+      tags: [Warehouse]
+      summary: List fulfillment orders
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Fulfillment order collection
+
+  /api/warehouse/orders/{orderId}/status:
+    patch:
+      tags: [Warehouse]
+      summary: Advance fulfillment order status
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [PROCESSING, SHIPPED, DELIVERED]
+      responses:
+        '200':
+          description: Order status updated
+        '409':
+          description: Invalid or concurrent status transition
+
+  /api/warehouse/movements:
+    get:
+      tags: [Warehouse]
+      summary: View inventory movement ledger
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Inventory movement history

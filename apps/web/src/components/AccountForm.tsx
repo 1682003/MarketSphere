@@ -1,4 +1,5 @@
-﻿"use client";
+"use client";
+import { saveSession } from "@/lib/auth";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -47,8 +48,8 @@ export default function AccountForm() {
         return;
       }
 
-      localStorage.setItem("marketsphere_token", result.accessToken);
-      localStorage.setItem("marketsphere_user", JSON.stringify(result.user));
+      saveSession(result);
+
 
       setMessage("Login successful!");
       router.push("/store");

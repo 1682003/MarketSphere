@@ -14,6 +14,22 @@ router.post("/apply", authenticate, async (req: AuthRequest, res: Response, next
 
     if (!body.success) return res.status(400).json({ error: "Invalid store name" });
 
+    if (req.user!.role !== Role.CUSTOMER && req.user!.role !== Role.SELLER) {
+      return res.status(403).json({
+        error: "This account cannot submit a seller application"
+      });
+    }
+
+    const existingProfile = await prisma.sellerProfile.findUnique({
+      where: { userId: req.user!.id }
+    });
+
+    if (existingProfile && ["APPROVED", "SUSPENDED"].includes(existingProfile.status)) {
+      return res.status(409).json({
+        error: "An approved or suspended seller cannot submit a new application"
+      });
+    }
+
     const seller = await prisma.$transaction(async (tx) => {
       const profile = await tx.sellerProfile.upsert({
         where: { userId: req.user!.id },

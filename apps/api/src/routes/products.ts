@@ -220,6 +220,19 @@ router.patch(
         });
       }
 
+      if (req.user!.role === Role.SELLER && body.data.status === "ACTIVE") {
+        const sellerProfile = await prisma.sellerProfile.findUnique({
+          where: { userId: req.user!.id },
+          select: { status: true }
+        });
+
+        if (!sellerProfile || sellerProfile.status !== "APPROVED") {
+          return res.status(403).json({
+            error: "Seller account must be approved before activating products"
+          });
+        }
+      }
+
       const updated = await prisma.product.update({
         where: { id: product.id },
         data: { status: body.data.status }

@@ -1,4 +1,5 @@
-﻿"use client";
+"use client";
+import { authenticatedFetch } from "@/lib/auth";
 
 import { useState } from "react";
 
@@ -47,7 +48,7 @@ export default function StoreProductCard({ product }: { product: Product }) {
     setMessage("");
 
     try {
-      const cartResponse = await fetch(`${API}/api/cart`, {
+      const cartResponse = await authenticatedFetch(`${API}/api/cart`, {
         headers: {
           Authorization: `Bearer ${token}`,
         },
@@ -73,7 +74,7 @@ export default function StoreProductCard({ product }: { product: Product }) {
         throw new Error("Maximum available stock reached.");
       }
 
-      const response = await fetch(`${API}/api/cart/items`, {
+      const response = await authenticatedFetch(`${API}/api/cart/items`, {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
